@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>加班倒计时</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                        accent: '#f59e0b',
+                        danger: '#ef4444',
+                        dark: '#1e293b',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .card-hover {
+                @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
+            }
+            .btn-primary {
+                @apply px-4 py-2 bg-primary hover:bg-blue-600 text-white rounded-md transition-all duration-300 font-medium focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-50;
+            }
+            .btn-secondary {
+                @apply px-4 py-2 bg-secondary hover:bg-green-600 text-white rounded-md transition-all duration-300 font-medium focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-50;
+            }
+            .btn-outline {
+                @apply px-4 py-2 border border-gray-300 hover:bg-gray-100 text-gray-700 rounded-md transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50;
+            }
+            .input-field {
+                @apply w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200;
+            }
+            .card {
+                @apply bg-white rounded-lg shadow-md p-6 transition-all duration-300;
+            }
+            .badge {
+                @apply px-2 py-1 text-xs font-medium rounded-full;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-2xl">
+        <!-- 头部 -->
+        <header class="text-center mb-8">
+            <div class="mb-4">
+                <h1 class="text-4xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent mb-2">加班倒计时</h1>
+            </div>
+            <p class="text-gray-600 max-w-md mx-auto">轻松计算加班时长，准确知道下班时间，让加班变得更加透明和可控</p>
+        </header>
+
+        <!-- 主内容区 -->
+        <main class="card card-hover">
+            <!-- 初始设置 -->
+            <section id="setup-section" class="mb-8">
+                <div class="flex items-center mb-4">
+                    <div class="w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center mr-3">
+                        <i class="fa fa-cog"></i>
+                    </div>
+                    <h2 class="text-xl font-semibold text-gray-700">初始设置</h2>
+                </div>
+                <div class="space-y-5">
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <label for="arrival-time" class="block text-sm font-medium text-gray-700 mb-2">到达公司时间</label>
+                        <div class="flex items-center space-x-3">
+                            <input type="time" id="arrival-time" class="flex-1 input-field" value="09:00">
+                            <button id="set-now" class="btn-outline whitespace-nowrap">
+                                <i class="fa fa-clock-o mr-1"></i> 当前时间
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <label for="target-hours" class="block text-sm font-medium text-gray-700 mb-2">目标加班时长（小时）</label>
+                        <input type="number" id="target-hours" step="0.01" min="0" class="input-field" value="7.58">
+                        <p class="mt-1 text-xs text-gray-500">默认值：7.58小时</p>
+                    </div>
+                    <button id="save-setup" class="w-full btn-primary">
+                        <i class="fa fa-save mr-2"></i> 保存设置
+                    </button>
+                </div>
+            </section>
+
+            <!-- 计算结果 -->
+            <section id="calculation-section" class="mb-8 hidden">
+                <div class="flex items-center mb-4">
+                    <div class="w-8 h-8 bg-blue-500 text-white rounded-full flex items-center justify-center mr-3">
+                        <i class="fa fa-clock-o"></i>
+                    </div>
+                    <h2 class="text-xl font-semibold text-gray-700">计算结果</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg shadow-sm card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-sm font-medium text-gray-700">已工作时长</p>
+                            <span class="badge bg-blue-200 text-blue-700">
+                                <i class="fa fa-check-circle"></i>
+                            </span>
+                        </div>
+                        <p id="worked-hours" class="text-2xl font-bold text-primary">0小时0分钟</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg shadow-sm card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-sm font-medium text-gray-700">剩余时长</p>
+                            <span class="badge bg-green-200 text-green-700">
+                                <i class="fa fa-clock-o"></i>
+                            </span>
+                        </div>
+                        <p id="remaining-hours" class="text-2xl font-bold text-secondary">7小时35分钟</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-amber-50 to-amber-100 p-4 rounded-lg shadow-sm card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-sm font-medium text-gray-700">预计下班时间</p>
+                            <span class="badge bg-amber-200 text-amber-700">
+                                <i class="fa fa-sign-out"></i>
+                            </span>
+                        </div>
+                        <p id="expected-leave-time" class="text-2xl font-bold text-accent">18:35</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg shadow-sm card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-sm font-medium text-gray-700">目标时长</p>
+                            <span class="badge bg-purple-200 text-purple-700">
+                                <i class="fa fa-target"></i>
+                            </span>
+                        </div>
+                        <p id="target-hours-display" class="text-2xl font-bold text-purple-600">7.58小时</p>
+                    </div>
+                </div>
+                
+                <!-- 动态倒计时 -->
+                <div class="bg-gradient-to-r from-primary to-blue-600 p-1 rounded-xl mb-6">
+                    <div class="bg-white rounded-lg p-6 text-center">
+                        <p class="text-sm font-medium text-gray-700 mb-3">动态倒计时</p>
+                        <div id="dynamic-countdown" class="text-4xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
+                            07:35:00
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <div class="flex justify-between text-sm font-medium text-gray-700 mb-2">
+                        <span>工作进度</span>
+                        <span id="progress-percentage" class="text-primary font-semibold">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner">
+                        <div id="progress-bar" class="bg-gradient-to-r from-primary to-blue-600 h-4 rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 外出记录 -->
+            <section id="outdoor-section" class="mb-8 hidden">
+                <div class="flex items-center mb-4">
+                    <div class="w-8 h-8 bg-green-500 text-white rounded-full flex items-center justify-center mr-3">
+                        <i class="fa fa-sign-out"></i>
+                    </div>
+                    <h2 class="text-xl font-semibold text-gray-700">外出记录</h2>
+                </div>
+                
+                <!-- 外出控制 -->
+                <div class="bg-gradient-to-br from-gray-50 to-gray-100 p-5 rounded-lg mb-6 shadow-sm">
+                    <h3 class="text-sm font-medium text-gray-700 mb-4">外出控制</h3>
+                    <div class="flex space-x-3 mb-5">
+                        <button id="start-outdoor" class="flex-1 btn-primary">
+                            <i class="fa fa-sign-out mr-2"></i> 开始外出
+                        </button>
+                        <button id="end-outdoor" class="flex-1 btn-outline opacity-50 cursor-not-allowed" disabled>
+                            <i class="fa fa-sign-in mr-2"></i> 结束外出
+                        </button>
+                    </div>
+                    
+                    <!-- 外出计时显示 -->
+                    <div id="outdoor-timer" class="text-center mb-5 hidden">
+                        <div class="inline-block bg-green-50 border border-green-200 rounded-lg p-4">
+                            <p class="text-sm font-medium text-green-700 mb-2">外出中</p>
+                            <p class="text-2xl font-bold text-green-600">00:00:00</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 手动输入外出时间 -->
+                    <div id="manual-outdoor" class="space-y-4">
+                        <h4 class="text-xs font-medium text-gray-600 flex items-center">
+                            <i class="fa fa-calendar-check-o mr-1"></i> 手动输入外出时间
+                        </h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="manual-start-time" class="block text-xs font-medium text-gray-600 mb-2">开始时间</label>
+                                <input type="datetime-local" id="manual-start-time" class="input-field text-sm">
+                            </div>
+                            <div>
+                                <label for="manual-end-time" class="block text-xs font-medium text-gray-600 mb-2">结束时间</label>
+                                <input type="datetime-local" id="manual-end-time" class="input-field text-sm">
+                            </div>
+                        </div>
+                        <button id="add-manual-outdoor" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-md transition-all duration-300 text-sm">
+                            <i class="fa fa-plus mr-2"></i> 添加手动外出记录
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 外出记录 -->
+                <div>
+                    <h3 class="text-sm font-medium text-gray-700 mb-3 flex items-center">
+                        <i class="fa fa-history mr-1"></i> 外出记录
+                    </h3>
+                    <div id="outdoor-records" class="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg min-h-[120px] overflow-hidden">
+                        <div class="p-4">
+                            <p class="text-gray-500 text-center" id="no-records-message">暂无外出记录</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 下班提醒 -->
+            <div id="leave-reminder" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50 hidden">
+                <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl p-8 max-w-md w-full mx-4 text-center shadow-2xl transform transition-all duration-300 scale-95 opacity-0" id="reminder-content">
+                    <div class="text-5xl mb-6 text-center">
+                        <div class="inline-block bg-gradient-to-r from-green-400 to-green-600 p-3 rounded-full animate-pulse">
+                            <i class="fa fa-check-circle text-white"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">🎉 下班提醒</h3>
+                    <p class="text-gray-600 mb-6">恭喜！您已完成目标加班时长</p>
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <div class="bg-gradient-to-br from-gray-50 to-gray-100 p-4 rounded-lg shadow-sm">
+                            <p class="text-sm text-gray-600 mb-1">目标时长</p>
+                            <p id="reminder-target" class="font-semibold text-lg">7.58小时</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg shadow-sm">
+                            <p class="text-sm text-gray-600 mb-1">实际工作</p>
+                            <p id="reminder-actual" class="font-semibold text-lg text-green-600">7小时35分钟</p>
+                        </div>
+                    </div>
+                    <p class="text-green-600 font-medium mb-8 text-lg">您可以下班了！</p>
+                    <button id="close-reminder" class="w-full btn-primary text-lg py-3">
+                        <i class="fa fa-check mr-2"></i> 确定
+                    </button>
+                </div>
+            </div>
+
+            <!-- 编辑外出记录模态框 -->
+            <div id="edit-outdoor-modal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50 hidden">
+                <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl transform transition-all duration-300 scale-95 opacity-0" id="edit-modal-content">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">编辑外出记录</h3>
+                    <form id="edit-outdoor-form">
+                        <input type="hidden" id="edit-record-index">
+                        <div class="space-y-4">
+                            <div>
+                                <label for="edit-start-time" class="block text-sm font-medium text-gray-700 mb-2">开始时间</label>
+                                <input type="datetime-local" id="edit-start-time" class="input-field" required>
+                            </div>
+                            <div>
+                                <label for="edit-end-time" class="block text-sm font-medium text-gray-700 mb-2">结束时间</label>
+                                <input type="datetime-local" id="edit-end-time" class="input-field" required>
+                            </div>
+                        </div>
+                        <div class="flex space-x-3 mt-6">
+                            <button type="button" id="cancel-edit" class="flex-1 btn-outline">
+                                <i class="fa fa-times mr-2"></i> 取消
+                            </button>
+                            <button type="submit" class="flex-1 btn-primary">
+                                <i class="fa fa-save mr-2"></i> 保存
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+
+        <!-- 页脚 -->
+        <footer class="mt-8 text-center text-gray-500 text-sm">
+            <p>加班倒计时工具 &copy; 2026</p>
+        </footer>
+    </div>
+
+    <script>
+        // 全局变量
+        let arrivalTime = null;
+        let targetHours = 7.58;
+        let outdoorRecords = [];
+        let isOutdoor = false;
+        let outdoorStartTime = null;
+        let intervalId = null;
+        let outdoorIntervalId = null;
+
+        // DOM 元素
+        const elements = {
+            setupSection: document.getElementById('setup-section'),
+            calculationSection: document.getElementById('calculation-section'),
+            outdoorSection: document.getElementById('outdoor-section'),
+            arrivalTimeInput: document.getElementById('arrival-time'),
+            targetHoursInput: document.getElementById('target-hours'),
+            setNowButton: document.getElementById('set-now'),
+            saveSetupButton: document.getElementById('save-setup'),
+            workedHoursDisplay: document.getElementById('worked-hours'),
+            remainingHoursDisplay: document.getElementById('remaining-hours'),
+            expectedLeaveTimeDisplay: document.getElementById('expected-leave-time'),
+            targetHoursDisplay: document.getElementById('target-hours-display'),
+            dynamicCountdown: document.getElementById('dynamic-countdown'),
+            progressBar: document.getElementById('progress-bar'),
+            progressPercentage: document.getElementById('progress-percentage'),
+            startOutdoorButton: document.getElementById('start-outdoor'),
+            endOutdoorButton: document.getElementById('end-outdoor'),
+            outdoorTimer: document.getElementById('outdoor-timer'),
+            outdoorTimerDisplay: document.querySelector('#outdoor-timer p:nth-child(2)'),
+            manualStartTime: document.getElementById('manual-start-time'),
+            manualEndTime: document.getElementById('manual-end-time'),
+            addManualOutdoorButton: document.getElementById('add-manual-outdoor'),
+            outdoorRecords: document.getElementById('outdoor-records'),
+            noRecordsMessage: document.getElementById('no-records-message'),
+            leaveReminder: document.getElementById('leave-reminder'),
+            reminderTarget: document.getElementById('reminder-target'),
+            reminderActual: document.getElementById('reminder-actual'),
+            closeReminderButton: document.getElementById('close-reminder')
+        };
+
+        // 初始化
+        function init() {
+            // 设置当前时间按钮
+            elements.setNowButton.addEventListener('click', setCurrentTime);
+            
+            // 保存设置按钮
+            elements.saveSetupButton.addEventListener('click', saveSetup);
+            
+            // 开始外出按钮
+            elements.startOutdoorButton.addEventListener('click', startOutdoor);
+            
+            // 结束外出按钮
+            elements.endOutdoorButton.addEventListener('click', endOutdoor);
+            
+            // 添加手动外出记录按钮
+            elements.addManualOutdoorButton.addEventListener('click', addManualOutdoorRecord);
+            
+            // 关闭提醒按钮
+            elements.closeReminderButton.addEventListener('click', closeReminder);
+            
+            // 编辑外出记录表单提交
+            document.getElementById('edit-outdoor-form')?.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const index = parseInt(document.getElementById('edit-record-index').value);
+                const startTimeStr = document.getElementById('edit-start-time').value;
+                const endTimeStr = document.getElementById('edit-end-time').value;
+                
+                if (!startTimeStr || !endTimeStr) {
+                    alert('请填写开始时间和结束时间');
+                    return;
+                }
+                
+                const startTime = new Date(startTimeStr);
+                const endTime = new Date(endTimeStr);
+                
+                if (startTime >= endTime) {
+                    alert('开始时间不能晚于或等于结束时间');
+                    return;
+                }
+                
+                // 更新记录
+                outdoorRecords[index] = {
+                    startTime: startTime,
+                    endTime: endTime
+                };
+                
+                // 更新显示
+                updateOutdoorRecords();
+                // 更新计算
+                updateCalculation();
+                // 关闭模态框
+                closeEditModal();
+            });
+            
+            // 取消编辑按钮
+            document.getElementById('cancel-edit')?.addEventListener('click', closeEditModal);
+            
+            // 事件委托已经在updateOutdoorRecords函数中通过直接添加事件监听器实现
+            // 这里不再需要重复的事件委托
+            
+            // 设置手动输入外出时间的默认值为当天
+            setDefaultDateTimeValues();
+        }
+        
+        // 关闭编辑模态框
+        function closeEditModal() {
+            const modal = document.getElementById('edit-outdoor-modal');
+            const modalContent = document.getElementById('edit-modal-content');
+            
+            // 添加关闭动画
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            
+            // 延迟隐藏模态框
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+        
+        // 设置默认日期时间值
+        function setDefaultDateTimeValues() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = (now.getMonth() + 1).toString().padStart(2, '0');
+            const day = now.getDate().toString().padStart(2, '0');
+            const defaultDate = `${year}-${month}-${day}`;
+            
+            // 设置手动输入外出时间的默认值
+            if (elements.manualStartTime) {
+                elements.manualStartTime.value = `${defaultDate}T09:00`;
+            }
+            
+            if (elements.manualEndTime) {
+                elements.manualEndTime.value = `${defaultDate}T10:00`;
+            }
+        }
+
+        // 设置当前时间
+        function setCurrentTime() {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            elements.arrivalTimeInput.value = `${hours}:${minutes}`;
+        }
+
+        // 保存设置
+        function saveSetup() {
+            const arrivalTimeStr = elements.arrivalTimeInput.value;
+            const [hours, minutes] = arrivalTimeStr.split(':').map(Number);
+            
+            const now = new Date();
+            arrivalTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+            targetHours = parseFloat(elements.targetHoursInput.value);
+            
+            if (isNaN(targetHours) || targetHours <= 0) {
+                alert('目标时长必须为正数');
+                return;
+            }
+            
+            if (arrivalTime > now) {
+                alert('到达时间不能晚于当前时间');
+                return;
+            }
+            
+            // 更新显示
+            elements.targetHoursDisplay.textContent = `${targetHours}小时`;
+            
+            // 显示计算结果和外出记录部分
+            elements.calculationSection.classList.remove('hidden');
+            elements.outdoorSection.classList.remove('hidden');
+            
+            // 开始计算
+            startCalculation();
+        }
+
+        // 开始计算
+        function startCalculation() {
+            // 清除之前的定时器
+            if (intervalId) {
+                clearInterval(intervalId);
+            }
+            
+            // 每秒更新一次
+            updateCalculation();
+            intervalId = setInterval(updateCalculation, 1000);
+        }
+
+        // 更新计算
+        function updateCalculation() {
+            const now = new Date();
+            
+            // 计算总外出时间（分钟）
+            // 去重处理：检查并合并重叠的外出记录
+            const processedRecords = processOutdoorRecords(outdoorRecords);
+            const totalOutdoorMinutes = processedRecords.reduce((total, record) => {
+                return total + (record.endTime - record.startTime) / 1000 / 60;
+            }, 0);
+            
+            // 计算已工作时间（分钟）
+            let workedMinutes = (now - arrivalTime) / 1000 / 60 - totalOutdoorMinutes;
+            workedMinutes = Math.max(0, workedMinutes);
+            
+            // 计算剩余时间（分钟）
+            const targetMinutes = targetHours * 60;
+            const remainingMinutes = Math.max(0, targetMinutes - workedMinutes);
+            
+            // 计算剩余时间（秒数）
+            const remainingSeconds = Math.max(0, Math.round((targetMinutes - workedMinutes) * 60));
+            
+            // 计算预计下班时间
+            const expectedLeaveTime = new Date(now.getTime() + remainingMinutes * 60 * 1000);
+            
+            // 更新显示
+            elements.workedHoursDisplay.textContent = formatTime(workedMinutes);
+            elements.remainingHoursDisplay.textContent = formatTime(remainingMinutes);
+            elements.expectedLeaveTimeDisplay.textContent = formatTimeForDisplay(expectedLeaveTime);
+            elements.dynamicCountdown.textContent = formatTimeWithSeconds(remainingSeconds);
+            
+            // 更新进度条
+            const progress = Math.min(100, (workedMinutes / targetMinutes) * 100);
+            elements.progressBar.style.width = `${progress}%`;
+            elements.progressPercentage.textContent = `${Math.round(progress)}%`;
+            
+            // 检查是否达到目标时长
+            if (workedMinutes >= targetMinutes) {
+                showLeaveReminder(workedMinutes);
+            }
+        }
+
+        // 格式化时间（分钟转换为小时和分钟）
+        function formatTime(minutes) {
+            const hours = Math.floor(minutes / 60);
+            const mins = Math.round(minutes % 60);
+            return `${hours}小时${mins}分钟`;
+        }
+
+        // 格式化时间显示
+        function formatTimeForDisplay(date) {
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            return `${hours}:${minutes}`;
+        }
+
+        // 格式化时间（秒数转换为 HH:MM:SS）
+        function formatTimeWithSeconds(seconds) {
+            const hours = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const minutes = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const secs = (seconds % 60).toString().padStart(2, '0');
+            return `${hours}:${minutes}:${secs}`;
+        }
+
+        // 开始外出
+        function startOutdoor() {
+            if (isOutdoor) return;
+            
+            isOutdoor = true;
+            outdoorStartTime = new Date();
+            
+            // 更新按钮状态
+            elements.startOutdoorButton.disabled = true;
+            elements.startOutdoorButton.classList.remove('btn-primary');
+            elements.startOutdoorButton.classList.add('bg-gray-100', 'text-gray-500', 'opacity-50', 'cursor-not-allowed');
+            
+            elements.endOutdoorButton.disabled = false;
+            elements.endOutdoorButton.classList.remove('btn-outline', 'cursor-not-allowed', 'opacity-50');
+            elements.endOutdoorButton.classList.add('btn-secondary', 'cursor-pointer');
+            elements.endOutdoorButton.removeAttribute('disabled');
+            
+            // 显示外出计时
+            elements.outdoorTimer.classList.remove('hidden');
+            
+            // 开始外出计时
+            updateOutdoorTimer();
+            outdoorIntervalId = setInterval(updateOutdoorTimer, 1000);
+        }
+
+        // 更新外出计时
+        function updateOutdoorTimer() {
+            if (!isOutdoor || !outdoorStartTime) return;
+            
+            const now = new Date();
+            const elapsedSeconds = Math.round((now - outdoorStartTime) / 1000);
+            
+            elements.outdoorTimerDisplay.textContent = formatTimeWithSeconds(elapsedSeconds);
+        }
+
+        // 结束外出
+        function endOutdoor() {
+            if (!isOutdoor) return;
+            
+            const endTime = new Date();
+            
+            // 添加外出记录
+            outdoorRecords.push({
+                startTime: outdoorStartTime,
+                endTime: endTime
+            });
+            
+            // 更新外出记录显示
+            updateOutdoorRecords();
+            
+            // 重置状态
+            isOutdoor = false;
+            outdoorStartTime = null;
+            
+            // 清除外出计时
+            if (outdoorIntervalId) {
+                clearInterval(outdoorIntervalId);
+                outdoorIntervalId = null;
+            }
+            elements.outdoorTimer.classList.add('hidden');
+            
+            // 恢复按钮状态
+            elements.startOutdoorButton.disabled = false;
+            elements.startOutdoorButton.classList.remove('bg-gray-100', 'text-gray-500', 'opacity-50', 'cursor-not-allowed');
+            elements.startOutdoorButton.classList.add('btn-primary', 'cursor-pointer');
+            elements.startOutdoorButton.removeAttribute('disabled');
+            
+            elements.endOutdoorButton.disabled = true;
+            elements.endOutdoorButton.classList.remove('btn-secondary');
+            elements.endOutdoorButton.classList.add('btn-outline', 'opacity-50', 'cursor-not-allowed');
+            elements.endOutdoorButton.setAttribute('disabled', 'disabled');
+            
+            // 更新计算
+            updateCalculation();
+        }
+
+        // 更新外出记录显示
+        function updateOutdoorRecords() {
+            console.log('=== 开始更新外出记录显示 ===');
+            console.log('记录数量:', outdoorRecords.length);
+            
+            // 保存no-records-message元素
+            const noRecordsMessage = document.getElementById('no-records-message');
+            
+            if (outdoorRecords.length === 0) {
+                console.log('记录为空，显示无记录消息');
+                // 清空容器
+                elements.outdoorRecords.innerHTML = '';
+                // 重新添加no-records-message元素
+                const messageContainer = document.createElement('div');
+                messageContainer.className = 'p-4';
+                const messageElement = document.createElement('p');
+                messageElement.id = 'no-records-message';
+                messageElement.className = 'text-gray-500 text-center';
+                messageElement.textContent = '暂无外出记录';
+                messageContainer.appendChild(messageElement);
+                elements.outdoorRecords.appendChild(messageContainer);
+                return;
+            }
+            
+            console.log('清空记录容器');
+            elements.outdoorRecords.innerHTML = '';
+            
+            console.log('开始创建记录元素');
+            outdoorRecords.forEach((record, index) => {
+                console.log('创建记录', index + 1);
+                
+                const startTime = formatTimeForDisplay(record.startTime);
+                const endTime = formatTimeForDisplay(record.endTime);
+                const duration = formatTime((record.endTime - record.startTime) / 1000 / 60);
+                
+                // 格式化日期时间用于编辑
+                const startDateTime = formatDateTimeForInput(record.startTime);
+                const endDateTime = formatDateTimeForInput(record.endTime);
+                
+                // 创建记录元素
+                const recordElement = document.createElement('div');
+                recordElement.className = 'flex flex-col md:flex-row justify-between items-start md:items-center py-3 px-4 mb-2 bg-white rounded-lg shadow-sm card-hover';
+                
+                // 创建内容部分
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'flex-1 mb-2 md:mb-0';
+                contentDiv.innerHTML = `
+                    <div class="flex items-center mb-1">
+                        <span class="text-sm font-medium text-gray-700 mr-2">外出 ${index + 1}</span>
+                        <span class="badge bg-blue-100 text-blue-700">${duration}</span>
+                    </div>
+                    <span class="text-gray-600 text-sm">${startTime} - ${endTime}</span>
+                `;
+                
+                // 创建按钮部分
+                const buttonDiv = document.createElement('div');
+                buttonDiv.className = 'flex space-x-2';
+                
+                // 创建编辑按钮
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.className = 'text-blue-600 hover:text-blue-800 transition-colors duration-200 cursor-pointer';
+                editButton.innerHTML = '<i class="fa fa-pencil mr-1"></i> 编辑';
+                editButton.addEventListener('click', function() {
+                    console.log('编辑按钮点击，索引:', index);
+                    // 填充编辑表单
+                    document.getElementById('edit-record-index').value = index;
+                    document.getElementById('edit-start-time').value = startDateTime;
+                    document.getElementById('edit-end-time').value = endDateTime;
+                    
+                    // 显示编辑模态框
+                    const modal = document.getElementById('edit-outdoor-modal');
+                    modal.classList.remove('hidden');
+                    
+                    // 添加动画效果
+                    setTimeout(() => {
+                        const modalContent = document.getElementById('edit-modal-content');
+                        modalContent.classList.remove('scale-95', 'opacity-0');
+                        modalContent.classList.add('scale-100', 'opacity-100');
+                    }, 10);
+                });
+                
+                // 创建删除按钮
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.className = 'text-red-600 hover:text-red-800 transition-colors duration-200 cursor-pointer';
+                deleteButton.innerHTML = '<i class="fa fa-trash mr-1"></i> 删除';
+                deleteButton.addEventListener('click', function() {
+                    console.log('=== 删除按钮点击 ===');
+                    console.log('索引:', index);
+                    console.log('删除前记录数量:', outdoorRecords.length);
+                    console.log('当前记录:', outdoorRecords[index]);
+                    
+                    if (confirm('确定要删除这条外出记录吗？')) {
+                        console.log('用户确认删除');
+                        // 删除记录
+                        const deleted = outdoorRecords.splice(index, 1);
+                        console.log('删除的记录:', deleted);
+                        console.log('删除后记录数量:', outdoorRecords.length);
+                        console.log('删除后记录:', outdoorRecords);
+                        
+                        // 立即更新显示
+                        console.log('执行更新显示');
+                        updateOutdoorRecords();
+                        updateCalculation();
+                        console.log('更新完成');
+                    } else {
+                        console.log('用户取消删除');
+                    }
+                });
+                
+                // 组装元素
+                buttonDiv.appendChild(editButton);
+                buttonDiv.appendChild(deleteButton);
+                recordElement.appendChild(contentDiv);
+                recordElement.appendChild(buttonDiv);
+                
+                // 添加到容器
+                console.log('添加记录元素到容器');
+                elements.outdoorRecords.appendChild(recordElement);
+            });
+            
+            console.log('=== 更新外出记录显示完成 ===');
+        }
+
+        // 格式化日期时间用于输入框
+        function formatDateTimeForInput(date) {
+            const year = date.getFullYear();
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+
+        // 显示下班提醒
+        function showLeaveReminder(workedMinutes) {
+            elements.reminderTarget.textContent = `${targetHours}小时`;
+            elements.reminderActual.textContent = formatTime(workedMinutes);
+            
+            // 显示模态框
+            elements.leaveReminder.classList.remove('hidden');
+            
+            // 添加动画效果
+            setTimeout(() => {
+                const reminderContent = document.getElementById('reminder-content');
+                reminderContent.classList.remove('scale-95', 'opacity-0');
+                reminderContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+            
+            // 清除定时器
+            if (intervalId) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+        }
+
+        // 添加手动外出记录
+        function addManualOutdoorRecord() {
+            const startTimeStr = elements.manualStartTime.value;
+            const endTimeStr = elements.manualEndTime.value;
+            
+            if (!startTimeStr || !endTimeStr) {
+                alert('请填写开始时间和结束时间');
+                return;
+            }
+            
+            const startTime = new Date(startTimeStr);
+            const endTime = new Date(endTimeStr);
+            
+            if (startTime >= endTime) {
+                alert('开始时间不能晚于或等于结束时间');
+                return;
+            }
+            
+            // 添加外出记录
+            outdoorRecords.push({
+                startTime: startTime,
+                endTime: endTime
+            });
+            
+            // 更新外出记录显示
+            updateOutdoorRecords();
+            
+            // 更新计算
+            updateCalculation();
+            
+            // 重新设置默认值
+            setDefaultDateTimeValues();
+            
+            alert('手动外出记录已添加');
+        }
+
+        // 处理外出记录（过滤无效记录、去重和合并重叠时间）
+        function processOutdoorRecords(records) {
+            const now = new Date();
+            
+            // 过滤无效记录：
+            // 1. 开始时间晚于结束时间的记录
+            // 2. 开始时间晚于当前时间的记录
+            // 3. 结束时间等于开始时间的记录
+            const validRecords = records.filter(record => {
+                const startTime = record.startTime;
+                const endTime = record.endTime;
+                return startTime < endTime && startTime <= now;
+            });
+            
+            if (validRecords.length <= 1) {
+                return validRecords;
+            }
+            
+            // 按照开始时间排序
+            const sortedRecords = [...validRecords].sort((a, b) => a.startTime - b.startTime);
+            
+            const mergedRecords = [sortedRecords[0]];
+            
+            // 检查并合并重叠的记录
+            for (let i = 1; i < sortedRecords.length; i++) {
+                const current = sortedRecords[i];
+                const last = mergedRecords[mergedRecords.length - 1];
+                
+                // 如果当前记录与上一个记录重叠或连续
+                if (current.startTime <= last.endTime) {
+                    // 合并记录，取最大的结束时间
+                    last.endTime = new Date(Math.max(last.endTime, current.endTime));
+                } else {
+                    // 没有重叠，添加新记录
+                    mergedRecords.push(current);
+                }
+            }
+            
+            return mergedRecords;
+        }
+
+        // 关闭提醒
+        function closeReminder() {
+            const reminderContent = document.getElementById('reminder-content');
+            
+            // 添加关闭动画
+            reminderContent.classList.remove('scale-100', 'opacity-100');
+            reminderContent.classList.add('scale-95', 'opacity-0');
+            
+            // 延迟隐藏模态框
+            setTimeout(() => {
+                elements.leaveReminder.classList.add('hidden');
+            }, 300);
+        }
+
+        // 添加外出记录事件监听器
+        function addOutdoorRecordEventListeners() {
+            // 编辑按钮事件
+            elements.outdoorRecords.querySelectorAll('.edit-outdoor-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    const startTime = this.getAttribute('data-start');
+                    const endTime = this.getAttribute('data-end');
+                    
+                    // 填充编辑表单
+                    document.getElementById('edit-record-index').value = index;
+                    document.getElementById('edit-start-time').value = startTime;
+                    document.getElementById('edit-end-time').value = endTime;
+                    
+                    // 显示编辑模态框
+                    const modal = document.getElementById('edit-outdoor-modal');
+                    modal.classList.remove('hidden');
+                    
+                    // 添加动画效果
+                    setTimeout(() => {
+                        const modalContent = document.getElementById('edit-modal-content');
+                        modalContent.classList.remove('scale-95', 'opacity-0');
+                        modalContent.classList.add('scale-100', 'opacity-100');
+                    }, 10);
+                });
+            });
+            
+            // 删除按钮事件
+            elements.outdoorRecords.querySelectorAll('.delete-outdoor-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    
+                    if (confirm('确定要删除这条外出记录吗？')) {
+                        // 删除记录
+                        outdoorRecords.splice(index, 1);
+                        // 更新显示
+                        updateOutdoorRecords();
+                        // 更新计算
+                        updateCalculation();
+                    }
+                });
+            });
+        }
+
+        // 初始化应用
+        init();
+    </script>
+</body>
+</html>
